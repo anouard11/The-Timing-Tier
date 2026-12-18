@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Timing Tier in the Great Vowel Shift</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace']
+                    },
+                    colors: {
+                        obsidian: {
+                            950: '#04050c',
+                            900: '#080b18',
+                            800: '#0f1428',
+                            700: '#161c36'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #04050c;
+            color: #e2e8f0;
+            overflow: hidden;
+            height: 100vh;
+        }
+        /* Luminous glass cards matching the vortex aesthetic */
+        .vortex-card {
+            background: linear-gradient(145deg, rgba(16, 20, 44, 0.78), rgba(8, 10, 24, 0.9));
+            border: 1px solid rgba(139, 92, 246, 0.22);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+        }
+        .glow-text {
+            background: linear-gradient(95deg, #ffffff 0%, #c4b5fd 48%, #38bdf8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        /* Smooth slide transitions */
+        .slide {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            pointer-events: none;
+            transform: translateX(36px) scale(0.985);
+            transition: opacity 0.45s cubic-bezier(.22,1,.36,1), transform 0.45s cubic-bezier(.22,1,.36,1);
+            overflow-y: auto;
+            padding: 2rem 1.75rem 6.5rem;
+        }
+        .slide.active {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateX(0) scale(1);
+            z-index: 10;
+        }
+        .slide.prev {
+            transform: translateX(-36px) scale(0.985);
+        }
+        /* Timing slot & melody tier styling */
+        .timing-slot {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+            padding: 0.2rem 0.6rem;
+            border-radius: 0.5rem;
+            background: rgba(56, 189, 248, 0.14);
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            color: #7dd3fc;
+        }
+        .melody-chip {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+            padding: 0.2rem 0.65rem;
+            border-radius: 0.5rem;
+            background: rgba(168, 85, 247, 0.16);
+            border: 1px solid rgba(168, 85, 247, 0.45);
+            color: #e9d5ff;
+        }
+        /* Colorful animated flow & hover effects */
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 12px rgba(56, 189, 248, 0.22); }
+            50% { box-shadow: 0 0 26px rgba(192, 132, 252, 0.48); }
+        }
+        @keyframes slideArrow {
+            0%, 100% { transform: translateX(0); opacity: 0.85; }
+            50% { transform: translateX(5px); opacity: 1; }
+        }
+        .step-card {
+            transition: transform 0.3s cubic-bezier(.22,1,.36,1), border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+        .step-card:hover {
+            transform: translateY(-2px) scale(1.01);
+            box-shadow: 0 12px 30px rgba(124, 58, 237, 0.22);
+        }
+        .pulse-chip {
+            animation: pulseGlow 3s ease-in-out infinite;
+        }
+        .anim-arrow {
+            display: inline-block;
+            animation: slideArrow 1.6s ease-in-out infinite;
+        }
+        .system-row {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 0.65rem;
+        }
+        .system-pill {
+            border-radius: 0.75rem;
+            padding: 0.55rem 0.75rem;
+            background: rgba(8, 11, 24, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+            transition: transform 0.25s ease, border-color 0.25s ease;
+        }
+        .system-pill:hover {
+            transform: translateY(-2px);
+            border-color: rgba(56, 189, 248, 0.6);
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #2e2559; border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #7c3aed; }
+    </style>
+</head>
+<body class="font-sans antialiased selection:bg-violet-500/40 selection:text-white flex flex-col">
+
+    <!-- Subtle Three.js vortex backdrop -->
+    <div id="bg-vortex" class="fixed inset-0 z-0 pointer-events-none opacity-45"></div>
+    <div class="fixed inset-0 z-0 bg-[radial-gradient(circle_at_25%_20%,rgba(124,58,237,0.14),transparent_45%),radial-gradient(circle_at_80%_75%,rgba(56,189,248,0.12),transparent_45%)] pointer-events-none"></div>
+
+    <!-- Top Presenter Bar -->
+    <header class="relative z-30 h-14 border-b border-white/10 bg-obsidian-950/80 backdrop-blur-xl px-4 sm:px-8 flex items-center justify-between gap-4 shrink-0">
+        <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-600 to-cyan-400 flex items-center justify-center font-mono font-bold text-white text-sm shadow-lg shadow-violet-500/30">X</span>
+            <div>
+                <div class="text-sm font-bold text-white leading-tight">The Timing Tier in the Great Vowel Shift</div>
+                <div class="text-[10px] text-slate-400 hidden sm:block">Presentation Outline · Timing Units, Affricates, GVS &amp; SPE</div>
+            </div>
+        </div>
+        <div class="flex items-center gap-3">
+            <span id="slide-counter" class="font-mono text-xs font-semibold text-sky-300 bg-white/5 border border-white/10 px-3 py-1 rounded-full">01 / 11</span>
+            <button onclick="prevSlide()" class="p-1.5 rounded-lg bg-white/5 hover:bg-violet-500/25 border border-white/10 text-slate-200 transition" title="Previous Slide (Left Arrow)">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <button onclick="nextSlide()" class="p-1.5 rounded-lg bg-white/5 hover:bg-violet-500/25 border border-white/10 text-slate-200 transition" title="Next Slide (Right Arrow)">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Full-Width Slide Stage (No persistent 3D dock) -->
+    <main class="relative z-20 flex-1 overflow-hidden">
+
+        <!-- SLIDE 1: Outline - The Timing Tier in the Great Vowel Shift -->
+        <section class="slide active flex flex-col justify-center" data-index="0">
+            <div class="max-w-4xl mx-auto w-full space-y-6">
+                <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-violet-400/30 bg-violet-500/10 text-xs font-semibold text-violet-200">
+                    <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+                    Presentation Outline · Slide 1
+                </div>
+                <h1 class="text-4xl sm:text-6xl font-extrabold tracking-tight leading-[1.08]">
+                    <span class="text-white">The Timing Tier in the</span><br>
+                    <span class="glow-text">Great Vowel Shift</span>
+                </h1>
+                <div class="vortex-card rounded-2xl p-6 space-y-3 text-sm sm:text-base text-slate-200">
+                    <div class="text-xs font-bold uppercase tracking-wider text-sky-300 mb-2">Slide 1 - Outline: The Timing Tier in the Great Vowel Shift</div>
+                    <ul class="space-y-2.5">
+                        <li>• The internal structure of segments and the role of timing units.</li>
+                        <li>• Affricates and the distinction between monosegmental and bisegmental analyses.</li>
+                        <li>• The timing tier and its application to affricates.</li>
+                        <li>• The different stages of the Great Vowel Shift (GVS).</li>
+                        <li>• The development of the Modern English vowel system.</li>
+                        <li>• Pronunciation patterns and the SPE (Sound Pattern of English) account.</li>
+                    </ul>
+                </div>
+                <button onclick="nextSlide()" class="px-7 py-3.5 rounded-full font-semibold text-sm text-white bg-gradient-to-r from-violet-600 via-fuchsia-500 to-cyan-500 shadow-[0_0_28px_rgba(124,58,237,0.45)] hover:scale-105 transition">
+                    Start Presentation →
+                </button>
+            </div>
+        </section>
+
+        <!-- SLIDE 2: A Puzzle: Affricates -->
+        <section class="slide" data-index="1">
+            <div class="max-w-4xl mx-auto w-full space-y-6">
+                <div class="flex items-center gap-3">
+                    <span class="font-mono text-xs font-bold text-cyan-400 tracking-widest">SLIDE 2</span>
+                    <span class="h-px flex-1 bg-gradient-to-r from-cyan-400/50 to-transparent"></span>
+                </div>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-white">A Puzzle: Affricates</h2>
+                <div class="vortex-card rounded-2xl p-6 space-y-4 text-slate-200">
+                    <div class="text-xs font-bold uppercase tracking-wider text-violet-300">What are affricates?</div>
+                    <p class="text-base sm:text-lg leading-relaxed">
+                        • Affricates are articulated like stops, but their release is gradual or partial, producing frication.
+                    </p>
+                    <p class="text-sm sm:text-base text-sky-300 font-mono bg-obsidian-900/80 border border-sky-400/25 rounded-xl p-3.5">
+                        (This is why they are associated with the feature <strong class="text-white">[+delayed release]</strong>.)
+                    </p>
+                    <div class="pt-2 border-t border-white/10">
+                        <div class="text-xs font-bold uppercase tracking-wider text-fuchsia-300 mb-1">Central question</div>
+                        <p class="text-base sm:text-lg font-semibold text-white">• Do affricates consist of one segment or two?</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SLIDE 3: Two Possible Analyses -->
+        <section class="slide" data-index="2">
+            <div class="max-w-4xl mx-auto w-full space-y-6">
+                <div class="flex items-center gap-3">
+                    <span class="font-mono text-xs font-bold text-cyan-400 tracking-widest">SLIDE 3</span>
+                    <span class="h-px flex-1 bg-gradient-to-r from-cyan-400/50 to-transparent"></span>
+                </div>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-white">Two Possible Analyses</h2>
+                <div class="grid sm:grid-cols-2 gap-5">
+                    <div class="vortex-card rounded-2xl p-6 space-y-2 border-sky-400/30">
+                        <div class="text-xs font-bold uppercase tracking-wider text-sky-300">Monosegmental Analysis</div>
+                        <p class="text-base text-slate-200">• Monosegmental analysis: an affricate is treated as one segment.</p>
+                    </div>
+                    <div class="vortex-card rounded-2xl p-6 space-y-2 border-violet-400/30">
+                        <div class="text-xs font-bold uppercase tracking-wider text-violet-300">Bisegmental Analysis</div>
+                        <p class="text-base text-slate-200">• Bisegmental analysis: an affricate is treated as two segments.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SLIDE 4: The Timing Tier -->
+        <section class="slide" data-index="3">
+            <div class="max-w-4xl mx-auto w-full space-y-6">
+                <div class="flex items-center gap-3">
+                    <span class="font-mono text-xs font-bold text-cyan-400 tracking-widest">SLIDE 4</span>
+                    <span class="h-px flex-1 bg-gradient-to-r from-cyan-400/50 to-transparent"></span>
+                </div>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-white">The Timing Tier</h2>
+                <div class="vortex-card rounded-2xl p-6 space-y-4 text-slate-200">
+                    <p class="text-base">• Introduce the timing tier and explain how it represents segment length.</p>
+                    <p class="text-sm text-slate-300">For vowels, distinguish between two aspects:</p>
+                    <div class="grid sm:grid-cols-2 gap-4">
+                        <div class="rounded-xl bg-obsidian-900/90 border border-sky-400/30 p-4">
+                            <div class="text-xs font-bold uppercase tracking-wider text-sky-300 mb-1">Vowel length</div>
+                            <p class="text-sm text-slate-200">the duration of the vowel.</p>
+                        </div>
+                        <div class="rounded-xl bg-obsidian-900/90 border border-violet-400/30 p-4">
+                            <div class="text-xs font-bold uppercase tracking-wider text-violet-300 mb-1">Vowel quality</div>
+                            <p class="text-sm text-slate-200">the particular sound or character of the vowel.</p>
+                        </div>
+                    </div>
+                    <div class="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+                        <p class="text-sm text-slate-200">• Introduce timing units: autosegmental unit of timing.</p>
+                        <div class="flex items-center gap-2">
+                            <span class="timing-slot">X</span>
+                            <span class="timing-slot">X</span>
+                            <span class="text-xs text-slate-400 font-mono">← timing tier</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SLIDE 5: Applying the Timing Tier to Affricates -->
+        <section class="slide" data-index="4">
+            <div class="max-w-4xl mx-auto w-full space-y-6">
+                <div class="flex items-center gap-3">
+                    <span class="font-mono text-xs font-bold text-cyan-400 tracking-widest">SLIDE 5</span>
+                    <span class="h-px flex-1 bg-gradient-to-r from-cyan-400/50 to-transparent"></span>
+                </div>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-white">Applying the Timing Tier to Affricates</h2>
+                <div class="vortex-card rounded-2xl p-6 space-y-5">
+                    <p class="text-base sm:text-lg text-slate-200">
+                        We can use the timing representation to address the central question: Are affricates monosegmental or bisegmental?
+                    </p>
+                    <div class="grid sm:grid-cols-2 gap-5 pt-2">
+                        <div class="rounded-xl bg-obsidian-900/90 border border-sky-400/30 p-4 text-center">
+                            <div class="text-xs font-bold uppercase tracking-wider text-sky-300 mb-3">Monosegmental (1 Timing Slot)</div>
+                            <svg viewBox="0 0 180 85" class="w-full max-w-[180px] mx-auto">
+                                <rect x="72" y="10" width="36" height="24" rx="6" fill="rgba(56,189,248,0.18)" stroke="#38bdf8" stroke-width="1.8"/>
+                                <text x="90" y="26" fill="#7dd3fc" font-family="JetBrains Mono" font-size="14" font-weight="700" text-anchor="middle">X</text>
+                                <line x1="90" y1="34" x2="90" y2="56" stroke="#c084fc" stroke-width="2"/>
+                                <text x="90" y="74" fill="#fff" font-family="JetBrains Mono" font-size="13" text-anchor="middle">[+delayed release]</text>
+                            </svg>
+                        </div>
+                        <div class="rounded-xl bg-obsidian-900/90 border border-violet-400/30 p-4 text-center">
+                            <div class="text-xs font-bold uppercase tracking-wider text-violet-300 mb-3">Bisegmental (2 Timing Slots)</div>
+                            <svg viewBox="0 0 180 85" class="w-full max-w-[180px] mx-auto">
+                                <rect x="34" y="10" width="36" height="24" rx="6" fill="rgba(168,85,247,0.18)" stroke="#c084fc" stroke-width="1.8"/>
+                                <text x="52" y="26" fill="#e9d5ff" font-family="JetBrains Mono" font-size="14" font-weight="700" text-anchor="middle">X</text>
+                                <rect x="110" y="10" width="36" height="24" rx="6" fill="rgba(168,85,247,0.18)" stroke="#c084fc" stroke-width="1.8"/>
+                                <text x="128" y="26" fill="#e9d5ff" font-family="JetBrains Mono" font-size="14" font-weight="700" text-anchor="middle">X</text>
+                                <line x1="52" y1="34" x2="52" y2="56" stroke="#38bdf8" stroke-width="2"/>
+                                <line x1="128" y1="34" x2="128" y2="56" stroke="#f472b6" stroke-width="2"/>
+                                <text x="52" y="74" fill="#7dd3fc" font-family="JetBrains Mono" font-size="13" text-anchor="middle">stop</text>
+                                <text x="128" y="74" fill="#f472b6" font-family="JetBrains Mono" font-size="13" text-anchor="middle">fricative</text>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SLIDE 6: Alternations in Vowels -->
+        <section class="slide" data-index="5">
+            <div class="max-w-4xl mx-auto w-full space-y-6">
+                <div class="flex items-center gap-3">
+                    <span class="font-mono text-xs font-bold text-cyan-400 tracking-widest">SLIDE 6</span>
+                    <span class="h-px flex-1 bg-gradient-to-r from-cyan-400/50 to-transparent"></span>
+                </div>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-white">Alternations in Vowels</h2>
+                <div class="vortex-card rounded-2xl p-6 space-y-4 font-mono text-base sm:text-lg">
+                    <div class="flex flex-wrap items-center justify-between gap-4 p-3.5 rounded-xl bg-obsidian-900/80 border border-white/10">
+                        <span class="text-sky-300">div[i:]n(e)</span>
+                        <span class="text-slate-400">↔</span>
+                        <span class="text-violet-300">div[i]nity</span>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-4 p-3.5 rounded-xl bg-obsidian-900/80 border border-white/10">
+                        <span class="text-sky-300">ser[e:]n(e)</span>
+                        <span class="text-slate-400">↔</span>
+                        <span class="text-violet-300">ser[e]nity</span>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-4 p-3.5 rounded-xl bg-obsidian-900/80 border border-white/10">
+                        <span class="text-sky-300">s[æ:]n(e)</span>
+                        <span class="text-slate-400">↔</span>
+                        <span class="text-violet-300">s[æ]nity</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SLIDE 7: The Great Vowel Shift (GVS) -->
+        <section class="slide" data-index="6">
+            <div class="max-w-4xl mx-auto w-full space-y-6">
+                <div class="flex items-center gap-3">
+                    <span class="font-mono text-xs font-bold text-cyan-400 tracking-widest">SLIDE 7</span>
+                    <span class="h-px flex-1 bg-gradient-to-r from-cyan-400/50 to-transparent"></span>
+                </div>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-white">The Great Vowel Shift (GVS)</h2>
+                <div class="vortex-card rounded-2xl p-6 space-y-4 text-slate-200">
+                    <div class="text-xs font-bold uppercase tracking-wider text-sky-300">Modern English vowel alternations:</div>
+                    <div class="grid sm:grid-cols-2 gap-4 font-mono text-sm">
+                        <div class="rounded-xl bg-obsidian-900/90 border border-white/10 p-3.5 space-y-1">
+                            <div class="text-sky-300">div[aɪ]ne</div>
+                            <div class="text-violet-300">div[ɪ]nity</div>
+                        </div>
+                        <div class="rounded-xl bg-obsidian-900/90 border border-white/10 p-3.5 space-y-1">
+                            <div class="text-sky-300">ser[iː]ne</div>
+                            <div class="text-violet-300">ser[ɛ]nity</div>
+                        </div>
+                        <div class="rounded-xl bg-obsidian-900/90 border border-white/10 p-3.5 space-y-1">
+                            <div class="text-sky-300">s[eɪ]ne</div>
+                            <div class="text-violet-300">s[æ]nity</div>
+                        </div>
+                    </div>
+                    <p class="text-sm text-slate-300 leading-relaxed pt-2 border-t border-white/10">
+                        • If the change from the Middle English long vowels <span class="font-mono text-sky-300">[i:]</span>, <span class="font-mono text-sky-300">[e:]</span>, <span class="font-mono text-sky-300">[ɛ:]</span> and <span class="font-mono text-sky-300">[a:]</span> to their modern incarnations <span class="font-mono text-violet-300">[aɪ]</span>, <span class="font-mono text-violet-300">[i:]</span>, <span class="font-mono text-violet-300">[eɪ]</span> is examined step by step, the motivation for each individual change becomes apparent.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- SLIDE 8 (Slide 9 in PDF): Diphthongization -->
+        <section class="slide" data-index="7">
+            <div class="max-w-4xl mx-auto w-full space-y-5">
+                <div class="flex items-center gap-3">
+                    <span class="font-mono text-xs font-bold text-cyan-400 tracking-widest">SLIDE 9 · DIPHTHONGIZATION</span>
+                    <span class="h-px flex-1 bg-gradient-to-r from-cyan-400/50 to-transparent"></span>
+                </div>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-white">Diphthongization</h2>
+                <div class="grid sm:grid-cols-2 gap-4">
+                    <div class="vortex-card rounded-2xl p-5 space-y-2.5 text-sm text-slate-200">
+                        <div class="text-xs font-bold uppercase tracking-wider text-sky-300">-→ Step one:</div>
+                        <p>The first stage of the Great Vowel Shift involved the diphthongization of <span class="font-mono text-white">[i:]</span> into <span class="font-mono text-white">[eɪ]</span>. This process took place in two steps. In the first step, the second timing slot of <span class="font-mono text-white">[i:]</span> dissimilated in tenseness from the first element <span class="font-mono text-white">[i]</span>:</p>
+                        <div class="font-mono text-sky-300 bg-obsidian-900/90 rounded-lg p-3 space-y-1">
+                            <div>i: → iɪ</div>
+                            <div>div[i:]n(e) → div[iɪ]n(e)</div>
+                        </div>
+                    </div>
+                    <div class="vortex-card rounded-2xl p-5 space-y-2.5 text-sm text-slate-200">
+                        <div class="text-xs font-bold uppercase tracking-wider text-violet-300">→ Step two:</div>
+                        <p>The second step in the process of diphthongization of <span class="font-mono text-white">[i:]</span> into <span class="font-mono text-white">[eɪ]</span> involved the lowering by one degree of the melody associated with the first timing slot of <span class="font-mono text-white">[iɪ]</span>:</p>
+                        <div class="font-mono text-violet-300 bg-obsidian-900/90 rounded-lg p-3 space-y-1">
+                            <div>iɪ → eɪ</div>
+                            <div>div[iɪ]n(e) → div[eɪ]n(e) (divine)</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="vortex-card rounded-2xl p-5">
+                    <div class="text-xs font-bold uppercase tracking-wider text-fuchsia-300 mb-3">The result of this process in the set of English vowels at the time is as follows:</div>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono text-sm">
+                        <div class="rounded-xl bg-obsidian-900/80 border border-white/10 p-3"><div class="text-sky-300 font-bold">[eɪ]</div><div class="text-slate-300 text-xs">divine</div></div>
+                        <div class="rounded-xl bg-obsidian-900/80 border border-white/10 p-3"><div class="text-sky-300 font-bold">[e:]</div><div class="text-slate-300 text-xs">serene</div></div>
+                        <div class="rounded-xl bg-obsidian-900/80 border border-white/10 p-3"><div class="text-violet-300 font-bold">[ɛ:]</div><div class="text-slate-300 text-xs">meat</div></div>
+                        <div class="rounded-xl bg-obsidian-900/80 border border-white/10 p-3"><div class="text-violet-300 font-bold">[æ:]</div><div class="text-slate-300 text-xs">sane</div></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SLIDE 9 (Slide 12 in PDF): Raising of Vowels -->
+        <section class="slide" data-index="8">
+            <div class="max-w-4xl mx-auto w-full space-y-5">
+                <div class="flex items-center gap-3">
+                    <span class="font-mono text-xs font-bold text-cyan-400 tracking-widest">SLIDE 12 · RAISING OF VOWELS</span>
+                    <span class="h-px flex-1 bg-gradient-to-r from-cyan-400/50 to-transparent"></span>
+                </div>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-white">Raising of Vowels</h2>
+
+                <div class="space-y-4 text-sm text-slate-200 leading-relaxed">
+                    <!-- Step 1: e: -> i: (serene) -->
+                    <div class="vortex-card step-card rounded-2xl p-5 space-y-3 border-sky-400/30">
+                        <p>Notice that the system no longer has a high vowel <span class="font-mono text-sky-300 font-semibold">[i:]</span>. On the other hand, there is considerable phonetic proximity between the relevant vowels of <em>divine</em> and <em>serene</em>, <span class="font-mono text-white">[eɪ]</span> and <span class="font-mono text-white">[e:]</span>, respectively. The distance between these two vowels was increased as <span class="font-mono text-sky-300">[e:]</span> raised to <span class="font-mono text-cyan-300">[i:]</span>:</p>
+                        <div class="pulse-chip font-mono text-base font-bold text-sky-200 bg-gradient-to-r from-sky-500/20 via-indigo-500/20 to-cyan-500/20 border border-sky-400/40 rounded-xl px-4 py-2.5 flex flex-wrap items-center gap-3">
+                            <span>e: <span class="anim-arrow text-cyan-300">→</span> i:</span>
+                            <span class="text-white/30">|</span>
+                            <span>ser[e:]n(e) <span class="anim-arrow text-cyan-300">→</span> ser[i:]n(e)</span>
+                            <span class="ml-auto text-xs uppercase tracking-wider text-sky-300">serene</span>
+                        </div>
+                        <div class="text-xs text-slate-400 pt-1">We now have the system in (25):</div>
+                        <div class="system-row">
+                            <div class="system-pill"><span class="text-sky-300 font-bold">[eɪ]</span><span class="text-slate-300 text-xs">divine</span></div>
+                            <div class="system-pill border-cyan-400/40 bg-cyan-500/10"><span class="text-cyan-300 font-bold">[i:]</span><span class="text-white text-xs">serene</span></div>
+                            <div class="system-pill"><span class="text-violet-300 font-bold">[ɛ:]</span><span class="text-slate-300 text-xs">meat</span></div>
+                            <div class="system-pill"><span class="text-fuchsia-300 font-bold">[æ:]</span><span class="text-slate-300 text-xs">sane</span></div>
+                        </div>
+                    </div>
+
+                    <!-- Step 2: ɛ: -> e: (meat) - clearly separated one per line -->
+                    <div class="vortex-card step-card rounded-2xl p-5 space-y-3 border-violet-400/35">
+                        <p>There is of course no <span class="font-mono text-violet-300 font-semibold">[e:]</span> in this system. This gap was filled as <span class="font-mono text-violet-300">[ɛ:]</span> raised to <span class="font-mono text-purple-200">[e:]</span>:</p>
+                        <div class="font-mono text-base font-bold text-violet-200 bg-gradient-to-r from-violet-500/20 via-purple-500/20 to-fuchsia-500/20 border border-violet-400/45 rounded-xl px-4 py-3 space-y-2">
+                            <div class="flex items-center gap-2"><span class="text-violet-300">ɛ:</span> <span class="anim-arrow text-fuchsia-300">→</span> <span class="text-white">e:</span></div>
+                            <div class="flex items-center gap-2"><span class="text-violet-300">m[ɛ:]t</span> <span class="anim-arrow text-fuchsia-300">→</span> <span class="text-white">m[e:]t</span></div>
+                            <div class="text-xs uppercase tracking-wider text-violet-300">meat</div>
+                        </div>
+                        <div class="text-xs text-slate-400 pt-1">The system is now as in:</div>
+                        <div class="space-y-2 font-mono text-sm">
+                            <div class="system-pill max-w-xs"><span class="text-sky-300 font-bold">[eɪ]</span><span class="text-slate-200">divine</span></div>
+                            <div class="system-pill max-w-xs"><span class="text-cyan-300 font-bold">[i:]</span><span class="text-slate-200">serene</span></div>
+                            <div class="system-pill max-w-xs border-violet-400/50 bg-violet-500/15"><span class="text-violet-200 font-bold">[e:]</span><span class="text-white">meat</span></div>
+                            <div class="system-pill max-w-xs"><span class="text-fuchsia-300 font-bold">[æ:]</span><span class="text-slate-200">sane</span></div>
+                        </div>
+                    </div>
+
+                    <!-- Step 3: æ: -> ɛ: (sane) -->
+                    <div class="vortex-card step-card rounded-2xl p-5 space-y-3 border-fuchsia-400/35">
+                        <p>In this system there is no <span class="font-mono text-fuchsia-300 font-semibold">[ɛ:]</span>, a gap filled as <span class="font-mono text-fuchsia-300">[æ:]</span> raised:</p>
+                        <div class="font-mono text-base font-bold text-fuchsia-200 bg-gradient-to-r from-fuchsia-500/20 via-pink-500/20 to-rose-500/20 border border-fuchsia-400/45 rounded-xl px-4 py-3 flex flex-wrap items-center gap-3">
+                            <span>æ: <span class="anim-arrow text-pink-300">→</span> ɛ:</span>
+                            <span class="text-white/30">|</span>
+                            <span>s[æ:]n(e) <span class="anim-arrow text-pink-300">→</span> s[ɛ:]n(e)</span>
+                            <span class="ml-auto text-xs uppercase tracking-wider text-fuchsia-300">sane</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SLIDE 10 (Slides 13 & 14 in PDF): The Sum of Changes & The Final Output -->
+        <section class="slide" data-index="9">
+            <div class="max-w-4xl mx-auto w-full space-y-5">
+                <div class="flex items-center gap-3">
+                    <span class="font-mono text-xs font-bold text-cyan-400 tracking-widest">SLIDES 13 &amp; 14</span>
+                    <span class="h-px flex-1 bg-gradient-to-r from-cyan-400/50 to-transparent"></span>
+                </div>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-white">The Sum of Changes &amp; The Final Output</h2>
+
+                <!-- Slide 13: The sum of changes -->
+                <div class="vortex-card step-card rounded-2xl p-5 space-y-3 border-sky-400/30">
+                    <div class="text-xs font-bold uppercase tracking-wider text-sky-300">Slide 13 · The sum of changes</div>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono text-sm">
+                        <div class="system-pill flex-col items-start gap-1 border-sky-400/40 bg-sky-500/10">
+                            <span class="text-sky-300 font-bold text-lg">[eɪ]</span>
+                            <span class="text-slate-200 text-xs">divine</span>
+                        </div>
+                        <div class="system-pill flex-col items-start gap-1 border-cyan-400/40 bg-cyan-500/10">
+                            <span class="text-cyan-300 font-bold text-lg">[i:]</span>
+                            <span class="text-slate-200 text-xs">serene</span>
+                        </div>
+                        <div class="system-pill flex-col items-start gap-1 border-violet-400/40 bg-violet-500/10">
+                            <span class="text-violet-300 font-bold text-lg">[e:]</span>
+                            <span class="text-slate-200 text-xs">meat</span>
+                        </div>
+                        <div class="system-pill flex-col items-start gap-1 border-fuchsia-400/40 bg-fuchsia-500/10">
+                            <span class="text-fuchsia-300 font-bold text-lg">[ɛ:]</span>
+                            <span class="text-slate-200 text-xs">sane</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Slide 14: The final Output table -->
+                <div class="vortex-card step-card rounded-2xl p-5 space-y-3 border-violet-400/30">
+                    <div class="text-xs font-bold uppercase tracking-wider text-violet-300">Slide 14 · The final Output</div>
+                    <p class="text-sm text-slate-300">
+                        The final output effectively compresses the chain, hence the puzzling nature of the vowel alternations in question in Modern English.
+                    </p>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-center font-mono text-sm">
+                            <thead>
+                                <tr class="border-b border-white/15 text-xs uppercase text-slate-400">
+                                    <th class="py-2.5 px-3 text-left">Stage</th>
+                                    <th class="py-2.5 px-3 text-sky-300">divine</th>
+                                    <th class="py-2.5 px-3 text-cyan-300">serene</th>
+                                    <th class="py-2.5 px-3 text-violet-300">meat</th>
+                                    <th class="py-2.5 px-3 text-fuchsia-300">sane</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-white/5 text-slate-200">
+                                <tr class="hover:bg-white/5 transition"><td class="py-2 px-3 text-left font-bold text-slate-300">Stage 0</td><td>i:</td><td>e:</td><td>ɛ:</td><td>æ:</td></tr>
+                                <tr class="hover:bg-white/5 transition"><td class="py-2 px-3 text-left font-bold text-slate-300">Stage 1a</td><td class="text-sky-300">iɪ</td><td>e:</td><td>ɛ:</td><td>æ:</td></tr>
+                                <tr class="hover:bg-white/5 transition"><td class="py-2 px-3 text-left font-bold text-slate-300">Stage 1b</td><td class="text-sky-300">eɪ</td><td>e:</td><td>ɛ:</td><td>æ:</td></tr>
+                                <tr class="hover:bg-white/5 transition"><td class="py-2 px-3 text-left font-bold text-slate-300">Stage 2</td><td class="text-sky-300">eɪ</td><td class="text-cyan-300">i:</td><td class="text-violet-300">e:</td><td class="text-fuchsia-300">ɛ:</td></tr>
+                                <tr class="hover:bg-white/5 transition"><td class="py-2 px-3 text-left font-bold text-slate-300">Stage 3</td><td class="text-sky-300">əɪ</td><td class="text-cyan-300">i:</td><td class="text-violet-300">e:</td><td class="text-fuchsia-300">ɛ:</td></tr>
+                                <tr class="hover:bg-white/5 transition"><td class="py-2 px-3 text-left font-bold text-slate-300">Stage 4</td><td class="text-sky-300">əɪ</td><td class="text-cyan-300">i:</td><td class="text-cyan-300">i:</td><td class="text-violet-300">e:</td></tr>
+                                <tr class="hover:bg-white/5 transition"><td class="py-2 px-3 text-left font-bold text-slate-300">Stage 5</td><td class="text-sky-200 font-bold">aɪ</td><td class="text-cyan-300">i:</td><td class="text-cyan-300">i:</td><td class="text-violet-300">e:</td></tr>
+                                <tr class="bg-gradient-to-r from-violet-500/15 via-fuchsia-500/10 to-cyan-500/15 font-bold text-white"><td class="py-2.5 px-3 text-left">Stage 6</td><td class="text-sky-300">aɪ</td><td class="text-cyan-300">i:</td><td class="text-cyan-300">i:</td><td class="text-fuchsia-300">eɪ</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SLIDE 11 (Slide 15 in PDF): The SPE Account -->
+        <section class="slide" data-index="10">
+            <div class="max-w-4xl mx-auto w-full space-y-6">
+                <div class="flex items-center gap-3">
+                    <span class="font-mono text-xs font-bold text-cyan-400 tracking-widest">SLIDE 15 · THE SPE ACCOUNT</span>
+                    <span class="h-px flex-1 bg-gradient-to-r from-cyan-400/50 to-transparent"></span>
+                </div>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-white">The SPE Account</h2>
+                <div class="vortex-card rounded-2xl p-6 flex flex-col items-center gap-5 border-violet-400/35">
+                    <div class="text-center space-y-1">
+                        <div class="text-lg font-bold text-white">The Sound Pattern of English (SPE)</div>
+                        <div class="text-sm text-sky-300">Noam Chomsky &amp; Morris Halle</div>
+                    </div>
+                    <!-- Dedicated full-view picture container for picture1.png -->
+                    <div class="w-full max-w-md h-80 sm:h-96 rounded-2xl bg-obsidian-900/90 border border-white/15 p-3 flex items-center justify-center overflow-hidden shadow-2xl shadow-violet-500/20">
+                        <img
+                            src="picture1.png"
+                            alt="The Sound Pattern of English by Noam Chomsky"
+                            class="max-w-full max-h-full w-auto h-auto object-contain rounded-lg"
+                            onerror="this.onerror=null; this.src='https://placehold.co/400x520/0f1428/c4b5fd?text=Place+picture1.png+here';"
+                        >
+                    </div>
+                    <p class="text-xs text-slate-400 font-mono text-center">
+                        Image source: <span class="text-cyan-300">picture1.png</span> (displayed in full with <span class="text-violet-300">object-contain</span>)
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Bottom Slide Progress Dots -->
+        <div class="fixed bottom-4 left-4 right-4 z-30 flex items-center justify-center pointer-events-none">
+            <div class="pointer-events-auto flex items-center gap-1.5 bg-obsidian-950/85 border border-white/10 backdrop-blur-xl px-3.5 py-2 rounded-full overflow-x-auto max-w-full" id="slide-dots"></div>
+        </div>
+    </main>
+
+    <script>
+        let slides = [], currentSlide = 0;
+
+        function goToSlide(idx) {
+            if (idx < 0 || idx >= slides.length) return;
+            slides.forEach((s, i) => {
+                s.classList.toggle('active', i === idx);
+                s.classList.toggle('prev', i < idx);
+            });
+            currentSlide = idx;
+            const counter = document.getElementById('slide-counter');
+            if (counter) counter.textContent = `${String(idx + 1).padStart(2, '0')} / ${slides.length}`;
+            document.querySelectorAll('#slide-dots button').forEach((b, i) => {
+                b.className = i === idx
+                    ? 'w-7 h-2.5 rounded-full bg-gradient-to-r from-violet-500 to-cyan-400 transition-all'
+                    : 'w-2.5 h-2.5 rounded-full bg-white/20 hover:bg-white/40 transition-all';
+            });
+        }
+
+        function nextSlide() { goToSlide(currentSlide + 1); }
+        function prevSlide() { goToSlide(currentSlide - 1); }
+
+        function initBgVortex() {
+            const c = document.getElementById('bg-vortex');
+            if (!c || typeof THREE === 'undefined') return;
+            try {
+                const sc = new THREE.Scene();
+                const cam = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
+                cam.position.set(0, 0, 14);
+                const R = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+                R.setSize(window.innerWidth, window.innerHeight);
+                c.appendChild(R.domElement);
+                const G = new THREE.Group();
+                sc.add(G);
+                [0x7c3aed, 0x38bdf8, 0xc026d3, 0x4f46e5].forEach((col, i) => {
+                    const m = new THREE.Mesh(
+                        new THREE.TorusGeometry(5 + i * 0.8, 0.04, 12, 100),
+                        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.25 })
+                    );
+                    m.rotation.x = 1.15 + i * 0.05;
+                    G.add(m);
+                });
+                (function loop() {
+                    requestAnimationFrame(loop);
+                    G.rotation.z += 0.0014;
+                    R.render(sc, cam);
+                })();
+                window.addEventListener('resize', () => {
+                    cam.aspect = window.innerWidth / window.innerHeight;
+                    cam.updateProjectionMatrix();
+                    R.setSize(window.innerWidth, window.innerHeight);
+                });
+            } catch (e) {}
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            slides = Array.from(document.querySelectorAll('.slide'));
+            const dots = document.getElementById('slide-dots');
+            slides.forEach((_, i) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.title = `Slide ${i + 1}`;
+                b.onclick = () => goToSlide(i);
+                dots.appendChild(b);
+            });
+            initBgVortex();
+            goToSlide(0);
+            window.addEventListener('keydown', e => {
+                if (e.key === 'ArrowRight' || e.key === ' ') nextSlide();
+                else if (e.key === 'ArrowLeft') prevSlide();
+            });
+        });
+    </script>
+</body>
+</html>
